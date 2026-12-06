@@ -7,10 +7,10 @@ import { EmptyState, LOAD_ERROR_MESSAGE, LoadingState } from '@/components/empty
 import { CompareView } from '@/components/exam/compare-view';
 import { PageList } from '@/components/exam/page-list';
 import { RevealSheet } from '@/components/exam/reveal-sheet';
-import { ViewerHeader } from '@/components/exam/viewer-header';
 import { ViewerTabs, type ViewerTab } from '@/components/exam/viewer-tabs';
 import { CheckIcon } from '@/components/icons';
 import { PageViewerModal } from '@/components/page-viewer-modal';
+import { ScreenHeader } from '@/components/screen-header';
 import { Brand } from '@/constants/colors';
 import { Fonts } from '@/constants/fonts';
 import {
@@ -77,7 +77,7 @@ export default function ExamScreen() {
   if (subject.loading || exam.loading) {
     return (
       <View style={styles.screen}>
-        <ViewerHeader title="" />
+        <ScreenHeader title="" />
         <LoadingState tone="dark" />
       </View>
     );
@@ -86,7 +86,7 @@ export default function ExamScreen() {
     const missing = !subject.error && !exam.error;
     return (
       <View style={styles.screen}>
-        <ViewerHeader title={missing ? 'غير موجود' : ''} />
+        <ScreenHeader title={missing ? 'غير موجود' : ''} />
         <EmptyState message={missing ? 'هذا النموذج غير موجود.' : LOAD_ERROR_MESSAGE} tone="dark" />
       </View>
     );
@@ -121,7 +121,7 @@ export default function ExamScreen() {
 
   return (
     <View style={styles.screen}>
-      <ViewerHeader title={viewerTitle(subject.data, exam.data)} subtitle={subtitle}>
+      <ScreenHeader title={viewerTitle(subject.data, exam.data)} subtitle={subtitle}>
         {showAnswers && (
           <ViewerTabs
             tabs={tabs}
@@ -129,7 +129,7 @@ export default function ExamScreen() {
             onPress={pickTab}
           />
         )}
-      </ViewerHeader>
+      </ScreenHeader>
 
       <PageList
         pages={examPages}

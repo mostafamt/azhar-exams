@@ -87,7 +87,10 @@ function RootStack() {
       {/* Not guarded, so links to grades and exams work for everyone. */}
       {/* A shared room link; it asks a signed-out student to sign in itself. */}
       <Stack.Screen name="join/[code]" options={darkScreenOptions} />
-      <Stack.Screen name="grades/index" options={{ title: 'الصفوف' }} />
+      {/* Browsing grades → subjects → exams; each screen draws its own ScreenHeader. */}
+      <Stack.Screen name="grades/index" options={darkScreenOptions} />
+      <Stack.Screen name="grades/[gradeId]/index" options={darkScreenOptions} />
+      <Stack.Screen name="grades/[gradeId]/[sectionId]/[subjectId]/index" options={darkScreenOptions} />
       {/* Exam and answer sheet viewer (docs/exam-answers-plan.md). */}
       <Stack.Screen name="grades/[gradeId]/[sectionId]/[subjectId]/[examId]" options={darkScreenOptions} />
       {/* No swipe back: leaving a running test goes through its confirm dialog. */}

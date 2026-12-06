@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import { ForwardIcon } from '@/components/icons';
+import { Brand } from '@/constants/colors';
+import { Fonts } from '@/constants/fonts';
 
 type Props = {
   title: string;
@@ -11,7 +13,7 @@ type Props = {
   onPress: () => void;
 };
 
-/** Tappable row used for subjects and exams. */
+/** Tappable row used for grades, subjects and exams, in the dark design. */
 export function ListCard({ title, subtitle, thumbnail, onPress }: Props) {
   return (
     <Pressable
@@ -25,7 +27,7 @@ export function ListCard({ title, subtitle, thumbnail, onPress }: Props) {
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
-      <Text style={styles.chevron}>‹</Text>
+      <ForwardIcon color={Brand.textMuted} size={20} />
     </Pressable>
   );
 }
@@ -35,37 +37,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: Colors.card,
+    minHeight: 64,
+    backgroundColor: Brand.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
+    borderColor: Brand.border,
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.8,
   },
   thumbnail: {
     width: 48,
     height: 64,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: 6,
+    backgroundColor: Brand.white,
   },
   text: {
     flex: 1,
-    gap: 4,
+    gap: 2,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.text,
+    fontSize: 16,
+    lineHeight: 26,
+    fontFamily: Fonts.bold,
+    color: Brand.text,
   },
   subtitle: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-  },
-  chevron: {
-    fontSize: 24,
-    color: Colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 21,
+    fontFamily: Fonts.regular,
+    color: Brand.textMuted,
   },
 });

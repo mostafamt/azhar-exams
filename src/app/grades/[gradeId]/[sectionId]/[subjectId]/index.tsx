@@ -1,10 +1,13 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { FlatList, StyleSheet } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState, LOAD_ERROR_MESSAGE, LoadingState } from '@/components/empty-state';
 import { ListCard } from '@/components/list-card';
-import { Colors } from '@/constants/colors';
-import { examTitle, hasAnswers, useExams, useSubject } from '@/data/content';
+import { ScreenHeader } from '@/components/screen-header';
+import { Brand } from '@/constants/colors';
+import { examTitle, hasAnswers, useExams, useGrade, useSubject } from '@/data/content';
+import { useLightStatusBar } from '@/hooks/use-light-status-bar';
 import { toArabicDigits } from '@/utils/arabic';
 
 export default function SubjectScreen() {
@@ -13,29 +16,28 @@ export default function SubjectScreen() {
     sectionId: string;
     subjectId: string;
   }>();
+  const grade = useGrade(gradeId);
   const subject = useSubject(gradeId, sectionId, subjectId);
   const exams = useExams(gradeId, sectionId, subjectId);
+  const insets = useSafeAreaInsets();
+  useLightStatusBar();
 
-  if (subject.loading || exams.loading) return <LoadingState />;
-  if (subject.error || exams.error) return <EmptyState message={LOAD_ERROR_MESSAGE} />;
-  if (!subject.data) {
-    return (
-      <>
-        <Stack.Screen options={{ title: 'غير موجود' }} />
-        <EmptyState message="هذه المادة غير موجودة." />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Stack.Screen options={{ title: subject.data.name }} />
+  let title = '';
+  let body;
+  if (subject.loading || exams.loading) body = <LoadingState tone="dark" />;
+  else if (subject.error || exams.error) body = <EmptyState message={LOAD_ERROR_MESSAGE} tone="dark" />;
+  else if (!subject.data) {
+    title = 'غير موجود';
+    body = <EmptyState message="هذه المادة غير موجودة." tone="dark" />;
+  } else {
+    title = subject.data.name;
+    body = (
       <FlatList
         style={styles.list}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 16 + insets.bottom }]}
         data={exams.data}
         keyExtractor={(exam) => exam.id}
-        ListEmptyComponent={<EmptyState message="لا توجد نماذج لهذه المادة بعد." />}
+        ListEmptyComponent={<EmptyState message="لا توجد نماذج لهذه المادة بعد." tone="dark" />}
         renderItem={({ item }) => {
           const images = item.images ?? [];
           return (
@@ -53,14 +55,24 @@ export default function SubjectScreen() {
           );
         }}
       />
-    </>
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      <ScreenHeader title={title} subtitle={grade.data?.name} />
+      {body}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Brand.background,
+  },
   list: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   content: {
     padding: 16,

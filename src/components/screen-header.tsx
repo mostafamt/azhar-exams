@@ -19,8 +19,8 @@ type Props = {
   children?: ReactNode;
 };
 
-/** Header of the exam viewer (8c): back button, title and subtitle, then optional tabs. */
-export function ViewerHeader({ title, subtitle, children }: Props) {
+/** Header of the dark content screens (8c · Exam viewer): back button, title and subtitle, then optional tabs. */
+export function ScreenHeader({ title, subtitle, children }: Props) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
