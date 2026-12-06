@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "امتحانات الأزهر",
+    "name": "نوابغ الأزهر",
     "slug": "azhar-exams",
     "scheme": "azharexams",
     "version": "1.0.0",
@@ -8,7 +8,6 @@
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon",
       "supportsTablet": true,
       "bundleIdentifier": "com.azharexams.app",
       "infoPlist": {
@@ -18,7 +17,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#ffffff",
+        "backgroundColor": "#4F46E5",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -35,9 +34,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#0F172A",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76,
+          "imageWidth": 200,
           "resizeMode": "contain"
         }
       ],
