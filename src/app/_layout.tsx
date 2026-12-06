@@ -88,6 +88,8 @@ function RootStack() {
       {/* A shared room link; it asks a signed-out student to sign in itself. */}
       <Stack.Screen name="join/[code]" options={darkScreenOptions} />
       <Stack.Screen name="grades/index" options={{ title: 'الصفوف' }} />
+      {/* Exam and answer sheet viewer (docs/exam-answers-plan.md). */}
+      <Stack.Screen name="grades/[gradeId]/[sectionId]/[subjectId]/[examId]" options={darkScreenOptions} />
       {/* No swipe back: leaving a running test goes through its confirm dialog. */}
       <Stack.Screen
         name="quick-test"

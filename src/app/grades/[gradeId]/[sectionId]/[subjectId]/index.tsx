@@ -4,7 +4,7 @@ import { FlatList, StyleSheet } from 'react-native';
 import { EmptyState, LOAD_ERROR_MESSAGE, LoadingState } from '@/components/empty-state';
 import { ListCard } from '@/components/list-card';
 import { Colors } from '@/constants/colors';
-import { examTitle, useExams, useSubject } from '@/data/content';
+import { examTitle, hasAnswers, useExams, useSubject } from '@/data/content';
 import { toArabicDigits } from '@/utils/arabic';
 
 export default function SubjectScreen() {
@@ -41,7 +41,7 @@ export default function SubjectScreen() {
           return (
             <ListCard
               title={examTitle(item)}
-              subtitle={`${toArabicDigits(images.length)} صفحة`}
+              subtitle={`${toArabicDigits(images.length)} صفحة${hasAnswers(item) ? ' · مع نموذج الإجابة' : ''}`}
               thumbnail={images[0]?.thumbUrl ?? images[0]?.url}
               onPress={() =>
                 router.push({

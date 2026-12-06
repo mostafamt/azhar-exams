@@ -11,7 +11,8 @@ import { toArabicDigits } from '@/utils/arabic';
  *     sections/{sectionId}
  *       categories/{categoryId}   groups subjects (e.g. اللغة العربية)
  *       subjects/{subjectId}      `categoryId` points at one of the section's categories
- *         exams/{examId}          `images` holds the pages, hosted on Cloudinary
+ *         exams/{examId}          `images` holds the pages and `answerImages` the answer sheet,
+ *                                 both hosted on Cloudinary
  */
 
 type Node = {
@@ -40,6 +41,8 @@ export type Exam = Node & {
   year?: number | null;
   term?: 'first' | 'second' | 'retake' | null;
   images?: ExamImage[];
+  /** The official answer sheet's pages; missing or empty when there's none yet. */
+  answerImages?: ExamImage[];
 };
 
 /** Width / height of a scanned A4 page, used when an image has no stored size. */
@@ -247,6 +250,18 @@ export function examTitle(exam: Exam) {
   if (exam.name?.trim()) return exam.name;
   const parts = [exam.term && TERM_LABELS[exam.term], exam.year && toArabicDigits(exam.year)];
   return parts.filter(Boolean).join(' ') || exam.id;
+}
+
+export function hasAnswers(exam: Exam) {
+  return (exam.answerImages?.length ?? 0) > 0;
+}
+
+/** «صفحة واحدة», «صفحتان», «٣ صفحات», «١١ صفحة». */
+export function pagesLabel(count: number) {
+  if (count === 1) return 'صفحة واحدة';
+  if (count === 2) return 'صفحتان';
+  const word = count >= 3 && count <= 10 ? 'صفحات' : 'صفحة';
+  return `${toArabicDigits(count)} ${word}`;
 }
 
 export function imageAspectRatio(image: ExamImage) {

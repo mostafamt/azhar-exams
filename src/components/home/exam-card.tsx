@@ -4,16 +4,8 @@ import { Chip } from '@/components/chip';
 import { CalendarIcon, DocumentIcon } from '@/components/icons';
 import { Brand } from '@/constants/colors';
 import { Fonts } from '@/constants/fonts';
-import { examTitle, termLabel, type SectionExam } from '@/data/content';
+import { examTitle, hasAnswers, pagesLabel, termLabel, type SectionExam } from '@/data/content';
 import { toArabicDigits } from '@/utils/arabic';
-
-/** «صفحة واحدة», «صفحتان», «٣ صفحات», «١١ صفحة». */
-function pagesLabel(count: number) {
-  if (count === 1) return 'صفحة واحدة';
-  if (count === 2) return 'صفحتان';
-  const word = count >= 3 && count <= 10 ? 'صفحات' : 'صفحة';
-  return `${toArabicDigits(count)} ${word}`;
-}
 
 /**
  * The design's exam card, filled with what a scanned exam has: subject and term chips
@@ -28,7 +20,10 @@ export function ExamCard({ exam, onOpen }: { exam: SectionExam; onOpen: () => vo
     <View style={styles.card}>
       <View style={styles.chips}>
         <Chip label={exam.subject.name} tone="indigo" />
-        {term && <Chip label={term} tone="amber" />}
+        <View style={styles.badges}>
+          {hasAnswers(exam) && <Chip label="إجابة" tone="green" />}
+          {term && <Chip label={term} tone="amber" />}
+        </View>
       </View>
       <Text style={styles.title}>{title}</Text>
       <View style={styles.footer}>
@@ -84,6 +79,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+  },
+  badges: {
+    flexDirection: 'row',
+    gap: 6,
   },
   meta: {
     flexDirection: 'row',

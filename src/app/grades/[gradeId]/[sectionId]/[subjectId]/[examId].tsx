@@ -1,146 +1,195 @@
-import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState, LOAD_ERROR_MESSAGE, LoadingState } from '@/components/empty-state';
+import { CompareView } from '@/components/exam/compare-view';
+import { PageList } from '@/components/exam/page-list';
+import { RevealSheet } from '@/components/exam/reveal-sheet';
+import { ViewerHeader } from '@/components/exam/viewer-header';
+import { ViewerTabs, type ViewerTab } from '@/components/exam/viewer-tabs';
+import { CheckIcon } from '@/components/icons';
 import { PageViewerModal } from '@/components/page-viewer-modal';
-import { ZoomControls } from '@/components/zoom-controls';
-import { Colors } from '@/constants/colors';
-import { examTitle, type ExamImage, imageAspectRatio, useExam, useSubject } from '@/data/content';
+import { Brand } from '@/constants/colors';
+import { Fonts } from '@/constants/fonts';
+import {
+  type Exam,
+  examTitle,
+  hasAnswers,
+  pagesLabel,
+  type Subject,
+  termLabel,
+  useExam,
+  useGrade,
+  useSubject,
+} from '@/data/content';
+import { useAnswersRevealed } from '@/hooks/use-answers-revealed';
+import { useLightStatusBar } from '@/hooks/use-light-status-bar';
 import { toArabicDigits } from '@/utils/arabic';
 
-const ZOOM_LEVELS = [1, 1.25, 1.5, 2, 2.5, 3];
-const MAX_BASE_PAGE_WIDTH = 900;
-const LIST_PADDING = 12;
+type PageSet = 'exam' | 'answers';
+type Tab = PageSet | 'compare';
 
+/** Room under the last exam page for the «اعرض الإجابة» bar. */
+const REVEAL_BAR_SPACE = 110;
+
+/** «{subject} · {term}», or the exam's own name when it has one. */
+function viewerTitle(subject: Subject, exam: Exam) {
+  return `${subject.name} · ${exam.name?.trim() || termLabel(exam.term) || examTitle(exam)}`;
+}
+
+/**
+ * Exam viewer (8c · Exam + answer sheet viewer, docs/exam-answers-plan.md): the exam pages and,
+ * when the exam has them, the answer sheet in a second tab and both split in «مقارنة». Those stay locked until
+ * the student confirms «هل انتهيت من الحل؟». `?view=answers` opens the answers (or that question).
+ */
 export default function ExamScreen() {
-  const { gradeId, sectionId, subjectId, examId } = useLocalSearchParams<{
+  const { gradeId, sectionId, subjectId, examId, view } = useLocalSearchParams<{
     gradeId: string;
     sectionId: string;
     subjectId: string;
     examId: string;
+    view?: string;
   }>();
+  const grade = useGrade(gradeId);
   const subject = useSubject(gradeId, sectionId, subjectId);
   const exam = useExam(gradeId, sectionId, subjectId, examId);
-  const [openPage, setOpenPage] = useState<number | null>(null);
-  const [zoomIndex, setZoomIndex] = useState(0);
-  const { width: windowWidth } = useWindowDimensions();
+  const [tab, setTab] = useState<Tab>('exam');
+  // Mounted on first visit, then kept so its panes keep their scroll.
+  const [compareMounted, setCompareMounted] = useState(false);
+  const [openPage, setOpenPage] = useState<{ set: PageSet; index: number } | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const answers = useAnswersRevealed(`${gradeId}/${sectionId}/${subjectId}/${examId}`);
+  const [viewHandled, setViewHandled] = useState(view !== 'answers');
   const insets = useSafeAreaInsets();
+  useLightStatusBar();
 
-  const listRef = useRef<FlatList<ExamImage>>(null);
-  const scrollY = useRef(0);
-  const contentHeight = useRef(0);
-  // Where to scroll (as a fraction of the content height) once the zoomed content has been laid out.
-  const pendingScrollRatio = useRef<number | null>(null);
+  // `?view=answers`: once the exam and the saved reveal are loaded, open the answers or ask first.
+  if (!viewHandled && exam.data && !answers.loading) {
+    setViewHandled(true);
+    if (hasAnswers(exam.data)) {
+      if (answers.revealed) setTab('answers');
+      else setSheetOpen(true);
+    }
+  }
 
-  if (subject.loading || exam.loading) return <LoadingState />;
-  if (subject.error || exam.error) return <EmptyState message={LOAD_ERROR_MESSAGE} />;
-  if (!subject.data || !exam.data) {
+  if (subject.loading || exam.loading) {
     return (
-      <>
-        <Stack.Screen options={{ title: 'غير موجود' }} />
-        <EmptyState message="هذا النموذج غير موجود." />
-      </>
+      <View style={styles.screen}>
+        <ViewerHeader title="" />
+        <LoadingState tone="dark" />
+      </View>
+    );
+  }
+  if (subject.error || exam.error || !subject.data || !exam.data) {
+    const missing = !subject.error && !exam.error;
+    return (
+      <View style={styles.screen}>
+        <ViewerHeader title={missing ? 'غير موجود' : ''} />
+        <EmptyState message={missing ? 'هذا النموذج غير موجود.' : LOAD_ERROR_MESSAGE} tone="dark" />
+      </View>
     );
   }
 
-  const zoom = ZOOM_LEVELS[zoomIndex];
-  const pageWidth = Math.min(windowWidth - LIST_PADDING * 2, MAX_BASE_PAGE_WIDTH) * zoom;
-  const contentWidth = Math.max(windowWidth, pageWidth + LIST_PADDING * 2);
-  const pages = exam.data.images ?? [];
-  const pageCount = toArabicDigits(pages.length);
+  const examPages = exam.data.images ?? [];
+  const answerPages = exam.data.answerImages ?? [];
+  const showAnswers = hasAnswers(exam.data);
+  // Answers can disappear while the screen is open (removed in the dashboard).
+  const current = showAnswers && answers.revealed ? tab : 'exam';
+  const subtitle = [grade.data?.name, exam.data.year && toArabicDigits(exam.data.year)]
+    .filter(Boolean)
+    .join(' · ');
+  const viewerPages = openPage?.set === 'answers' ? answerPages : examPages;
+  const tabs: ViewerTab<Tab>[] = [
+    { id: 'exam', label: 'الامتحان' },
+    { id: 'answers', label: 'الإجابة', locked: !answers.revealed },
+    { id: 'compare', label: 'مقارنة', locked: !answers.revealed },
+  ];
 
-  const changeZoom = (nextIndex: number) => {
-    if (contentHeight.current > 0) {
-      pendingScrollRatio.current = scrollY.current / contentHeight.current;
-    }
-    setZoomIndex(nextIndex);
+  const pickTab = (next: Tab) => {
+    if (next !== 'exam' && !answers.revealed) return setSheetOpen(true);
+    if (next === 'compare') setCompareMounted(true);
+    setTab(next);
+  };
+  const showAnswerTab = () => pickTab('answers');
+  const confirmReveal = () => {
+    answers.reveal();
+    setSheetOpen(false);
+    setTab('answers');
   };
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: `${subject.data.name} – ${examTitle(exam.data)}` }} />
-      <ScrollView
-        horizontal
-        // Only scrolls sideways when zoomed pages are wider than the screen.
-        scrollEnabled={contentWidth > windowWidth}
-        showsHorizontalScrollIndicator={contentWidth > windowWidth}
-        contentContainerStyle={{ width: contentWidth }}>
-        <FlatList
-          ref={listRef}
-          style={{ width: contentWidth }}
-          contentContainerStyle={styles.content}
-          data={pages}
-          keyExtractor={(page) => page.id}
-          ListEmptyComponent={<EmptyState message="لا توجد صفحات لهذا النموذج بعد." />}
-          extraData={pageWidth}
-          initialNumToRender={2}
-          windowSize={3}
-          removeClippedSubviews
-          scrollEventThrottle={100}
-          onScroll={(event) => {
-            scrollY.current = event.nativeEvent.contentOffset.y;
-          }}
-          onContentSizeChange={(_, height) => {
-            contentHeight.current = height;
-            if (pendingScrollRatio.current !== null) {
-              listRef.current?.scrollToOffset({
-                offset: pendingScrollRatio.current * height,
-                animated: false,
-              });
-              pendingScrollRatio.current = null;
-            }
-          }}
-          renderItem={({ item, index }) => (
-            <Pressable
-              onPress={() => setOpenPage(index)}
-              accessibilityRole="imagebutton"
-              accessibilityLabel={`الصفحة ${toArabicDigits(index + 1)} من ${pageCount}`}
-              style={[styles.page, { width: pageWidth }]}>
-              <Image
-                source={item.url}
-                style={[styles.pageImage, { aspectRatio: imageAspectRatio(item) }]}
-                contentFit="contain"
-                cachePolicy="memory-disk"
-                recyclingKey={item.id}
-                transition={150}
-              />
-              <View style={styles.pageLabel}>
-                <Text style={styles.pageLabelText}>
-                  الصفحة {toArabicDigits(index + 1)} من {pageCount}
-                </Text>
-              </View>
-            </Pressable>
-          )}
-        />
-      </ScrollView>
+      <ViewerHeader title={viewerTitle(subject.data, exam.data)} subtitle={subtitle}>
+        {showAnswers && (
+          <ViewerTabs
+            tabs={tabs}
+            selectedId={current}
+            onPress={pickTab}
+          />
+        )}
+      </ViewerHeader>
 
-      <View style={[styles.zoomBar, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
-        <ZoomControls
-          label={`${toArabicDigits(Math.round(zoom * 100))}٪`}
-          canZoomIn={zoomIndex < ZOOM_LEVELS.length - 1}
-          canZoomOut={zoomIndex > 0}
-          onZoomIn={() => changeZoom(Math.min(zoomIndex + 1, ZOOM_LEVELS.length - 1))}
-          onZoomOut={() => changeZoom(Math.max(zoomIndex - 1, 0))}
+      <PageList
+        pages={examPages}
+        label="الامتحان"
+        emptyMessage="لا توجد صفحات لهذا النموذج بعد."
+        bottomInset={insets.bottom + (showAnswers ? REVEAL_BAR_SPACE : 24)}
+        hidden={current !== 'exam'}
+        onOpenPage={(index) => setOpenPage({ set: 'exam', index })}
+      />
+      {showAnswers && (
+        <PageList
+          pages={answerPages}
+          label="نموذج الإجابة"
+          emptyMessage="لا يوجد نموذج إجابة لهذا الامتحان بعد."
+          header={<AnswersBanner pageCount={answerPages.length} />}
+          bottomInset={insets.bottom + 24}
+          hidden={current !== 'answers'}
+          onOpenPage={(index) => setOpenPage({ set: 'answers', index })}
         />
-      </View>
+      )}
+
+      {showAnswers && compareMounted && (
+        <CompareView
+          examPages={examPages}
+          answerPages={answerPages}
+          hidden={current !== 'compare'}
+          onOpenPage={(set, index) => setOpenPage({ set, index })}
+        />
+      )}
+
+      {showAnswers && current === 'exam' && (
+        <View style={[styles.revealBar, { paddingBottom: 16 + insets.bottom }]}>
+          <Pressable
+            onPress={showAnswerTab}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.revealButton, pressed && styles.pressed]}>
+            <CheckIcon color={Brand.white} size={20} strokeWidth={2.5} />
+            <Text style={styles.revealText}>انتهيت من الحل؟ اعرض الإجابة</Text>
+          </Pressable>
+        </View>
+      )}
+
+      <RevealSheet visible={sheetOpen} onReveal={confirmReveal} onClose={() => setSheetOpen(false)} />
 
       <PageViewerModal
-        pages={pages.map((page) => page.url)}
-        pageIndex={openPage}
-        onChangePage={setOpenPage}
+        pages={viewerPages.map((page) => page.url)}
+        pageIndex={openPage?.index ?? null}
+        onChangePage={(index) => setOpenPage((open) => open && { ...open, index })}
         onClose={() => setOpenPage(null)}
       />
+    </View>
+  );
+}
+
+/** «نموذج الإجابة الرسمي · صفحتان» above the answer pages. */
+function AnswersBanner({ pageCount }: { pageCount: number }) {
+  return (
+    <View style={styles.banner}>
+      <CheckIcon color="#6EE7B7" size={16} strokeWidth={2.5} />
+      <Text style={styles.bannerText}>نموذج الإجابة الرسمي · {pagesLabel(pageCount)}</Text>
     </View>
   );
 }
@@ -148,39 +197,59 @@ export default function ExamScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: '#020617',
   },
-  content: {
-    padding: LIST_PADDING,
-    // Room so the last page isn't hidden behind the zoom buttons.
-    paddingBottom: 88,
-    gap: 16,
-  },
-  page: {
-    alignSelf: 'center',
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  pageImage: {
-    width: '100%',
-  },
-  pageLabel: {
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+  banner: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+    width: '100%',
+    maxWidth: 900,
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(16,185,129,0.35)',
+    backgroundColor: 'rgba(16,185,129,0.12)',
   },
-  pageLabelText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
-  zoomBar: {
+  revealBar: {
     position: 'absolute',
     left: 0,
     right: 0,
+    bottom: 0,
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    backgroundColor: Brand.background,
+    borderTopWidth: 1,
+    borderTopColor: Brand.surface,
+  },
+  revealButton: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    height: 54,
+    borderRadius: 16,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Brand.primary,
+  },
+  revealText: {
+    fontSize: 16,
+    lineHeight: 26,
+    fontFamily: Fonts.extraBold,
+    color: Brand.white,
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  bannerText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 21,
+    fontFamily: Fonts.bold,
+    color: '#6EE7B7',
   },
 });

@@ -1,19 +1,24 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import { Brand, Colors } from '@/constants/colors';
+import { Fonts } from '@/constants/fonts';
 
-export function EmptyState({ message }: { message: string }) {
+type Tone = 'light' | 'dark';
+
+export function EmptyState({ message, tone = 'light' }: { message: string; tone?: Tone }) {
+  const dark = tone === 'dark';
   return (
-    <View style={styles.container}>
-      <Text style={styles.message}>{message}</Text>
+    <View style={[styles.container, dark && styles.containerDark]}>
+      <Text style={[styles.message, dark && styles.messageDark]}>{message}</Text>
     </View>
   );
 }
 
-export function LoadingState() {
+export function LoadingState({ tone = 'light' }: { tone?: Tone }) {
+  const dark = tone === 'dark';
   return (
-    <View style={styles.container}>
-      <ActivityIndicator size="large" color={Colors.primary} />
+    <View style={[styles.container, dark && styles.containerDark]}>
+      <ActivityIndicator size="large" color={dark ? Brand.primaryBright : Colors.primary} />
     </View>
   );
 }
@@ -29,9 +34,18 @@ const styles = StyleSheet.create({
     padding: 24,
     backgroundColor: Colors.background,
   },
+  containerDark: {
+    backgroundColor: 'transparent',
+  },
   message: {
     fontSize: 16,
     color: Colors.textSecondary,
     textAlign: 'center',
+  },
+  // Cairo has a separate family per weight, so fontWeight is reset.
+  messageDark: {
+    fontFamily: Fonts.semiBold,
+    fontWeight: 'normal',
+    color: Brand.textMuted,
   },
 });
